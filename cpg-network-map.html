@@ -1,0 +1,995 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>CPG Operating Model — Process Network Map</title>
+<style>
+  @import url('https://fonts.googleapis.com/css2?family=DM+Sans:wght@300;400;500;600;700&family=Space+Mono:wght@400;700&display=swap');
+
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+
+  body {
+    font-family: 'DM Sans', sans-serif;
+    background: #0a0e17;
+    color: #e0e4ec;
+    overflow: hidden;
+    height: 100vh;
+    width: 100vw;
+  }
+
+  #header {
+    position: fixed;
+    top: 0; left: 0; right: 0;
+    z-index: 100;
+    padding: 16px 24px;
+    background: linear-gradient(180deg, rgba(10,14,23,0.97) 0%, rgba(10,14,23,0.85) 80%, transparent 100%);
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    pointer-events: none;
+  }
+
+  #header > * { pointer-events: auto; }
+
+  #header h1 {
+    font-family: 'Space Mono', monospace;
+    font-size: 15px;
+    font-weight: 700;
+    letter-spacing: 2px;
+    text-transform: uppercase;
+    color: #8b9dc3;
+  }
+
+  #header h1 span { color: #f0c040; }
+
+  .legend {
+    display: flex;
+    gap: 16px;
+    align-items: center;
+    flex-wrap: wrap;
+  }
+
+  .legend-item {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    font-size: 11px;
+    font-weight: 500;
+    letter-spacing: 0.5px;
+    text-transform: uppercase;
+    color: #7a8599;
+  }
+
+  .legend-dot {
+    width: 10px;
+    height: 10px;
+    border-radius: 50%;
+  }
+
+  .controls {
+    position: fixed;
+    bottom: 20px;
+    left: 50%;
+    transform: translateX(-50%);
+    z-index: 100;
+    display: flex;
+    gap: 8px;
+    background: rgba(15,20,32,0.92);
+    border: 1px solid rgba(255,255,255,0.08);
+    border-radius: 12px;
+    padding: 8px 12px;
+    backdrop-filter: blur(12px);
+  }
+
+  .controls button {
+    font-family: 'DM Sans', sans-serif;
+    font-size: 12px;
+    font-weight: 600;
+    padding: 6px 14px;
+    border: 1px solid rgba(255,255,255,0.1);
+    border-radius: 8px;
+    background: transparent;
+    color: #8b9dc3;
+    cursor: pointer;
+    transition: all 0.2s;
+  }
+
+  .controls button:hover {
+    background: rgba(255,255,255,0.06);
+    color: #e0e4ec;
+  }
+
+  .controls button.active {
+    background: rgba(240,192,64,0.15);
+    border-color: rgba(240,192,64,0.4);
+    color: #f0c040;
+  }
+
+  #tooltip {
+    position: fixed;
+    z-index: 200;
+    pointer-events: none;
+    background: rgba(15,20,35,0.96);
+    border: 1px solid rgba(255,255,255,0.12);
+    border-radius: 10px;
+    padding: 14px 18px;
+    max-width: 320px;
+    backdrop-filter: blur(16px);
+    opacity: 0;
+    transition: opacity 0.15s;
+    box-shadow: 0 8px 32px rgba(0,0,0,0.5);
+  }
+
+  #tooltip.visible { opacity: 1; }
+
+  #tooltip .tt-tier {
+    font-family: 'Space Mono', monospace;
+    font-size: 9px;
+    font-weight: 700;
+    letter-spacing: 1.5px;
+    text-transform: uppercase;
+    margin-bottom: 4px;
+  }
+
+  #tooltip .tt-name {
+    font-size: 15px;
+    font-weight: 700;
+    color: #fff;
+    margin-bottom: 6px;
+  }
+
+  #tooltip .tt-desc {
+    font-size: 12px;
+    color: #8b9dc3;
+    line-height: 1.5;
+  }
+
+  #tooltip .tt-connections {
+    margin-top: 8px;
+    padding-top: 8px;
+    border-top: 1px solid rgba(255,255,255,0.08);
+    font-size: 11px;
+    color: #6b7a90;
+  }
+
+  canvas {
+    display: block;
+    width: 100vw;
+    height: 100vh;
+  }
+
+  #detail-panel {
+    position: fixed;
+    top: 60px;
+    right: -420px;
+    width: 400px;
+    bottom: 70px;
+    z-index: 100;
+    background: rgba(12,16,28,0.96);
+    border-left: 1px solid rgba(255,255,255,0.08);
+    border-radius: 16px 0 0 16px;
+    padding: 24px;
+    overflow-y: auto;
+    transition: right 0.35s cubic-bezier(0.4,0,0.2,1);
+    backdrop-filter: blur(16px);
+  }
+
+  #detail-panel.open { right: 0; }
+
+  #detail-panel .close-btn {
+    position: absolute;
+    top: 12px;
+    right: 12px;
+    width: 28px;
+    height: 28px;
+    border-radius: 50%;
+    border: 1px solid rgba(255,255,255,0.1);
+    background: transparent;
+    color: #8b9dc3;
+    font-size: 14px;
+    cursor: pointer;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+  }
+
+  #detail-panel h2 {
+    font-size: 18px;
+    font-weight: 700;
+    color: #fff;
+    margin-bottom: 4px;
+  }
+
+  #detail-panel .dp-tier {
+    font-family: 'Space Mono', monospace;
+    font-size: 10px;
+    font-weight: 700;
+    letter-spacing: 1.5px;
+    text-transform: uppercase;
+    margin-bottom: 12px;
+  }
+
+  #detail-panel .dp-desc {
+    font-size: 13px;
+    color: #8b9dc3;
+    line-height: 1.6;
+    margin-bottom: 16px;
+  }
+
+  #detail-panel h3 {
+    font-size: 11px;
+    font-weight: 700;
+    letter-spacing: 1px;
+    text-transform: uppercase;
+    color: #6b7a90;
+    margin-bottom: 8px;
+  }
+
+  #detail-panel .conn-list {
+    list-style: none;
+    margin-bottom: 16px;
+  }
+
+  #detail-panel .conn-list li {
+    font-size: 12px;
+    color: #a0adc0;
+    padding: 4px 0;
+    display: flex;
+    align-items: center;
+    gap: 6px;
+  }
+
+  #detail-panel .conn-list li .conn-dot {
+    width: 6px;
+    height: 6px;
+    border-radius: 50%;
+    flex-shrink: 0;
+  }
+</style>
+</head>
+<body>
+
+<div id="header">
+  <h1>CPG Operating Model <span>— Process Network</span></h1>
+  <div class="legend">
+    <div class="legend-item"><div class="legend-dot" style="background:#f0c040"></div>Tier 1: Strategy</div>
+    <div class="legend-item"><div class="legend-dot" style="background:#4ecdc4"></div>Tier 2: Commercial</div>
+    <div class="legend-item"><div class="legend-dot" style="background:#7c6cf0"></div>Tier 3: Supply & Ops</div>
+    <div class="legend-item"><div class="legend-dot" style="background:#f07060"></div>Tier 4: Enabling</div>
+    <div class="legend-item"><div class="legend-dot" style="background:#ff8c42; box-shadow: 0 0 8px #ff8c42"></div>Connective Tissue</div>
+  </div>
+</div>
+
+<canvas id="canvas"></canvas>
+
+<div id="tooltip">
+  <div class="tt-tier"></div>
+  <div class="tt-name"></div>
+  <div class="tt-desc"></div>
+  <div class="tt-connections"></div>
+</div>
+
+<div id="detail-panel">
+  <button class="close-btn" onclick="closePanel()">✕</button>
+  <div id="dp-content"></div>
+</div>
+
+<div class="controls">
+  <button class="active" data-view="all">All Tiers</button>
+  <button data-view="tier1">Strategy</button>
+  <button data-view="tier2">Commercial</button>
+  <button data-view="tier3">Supply & Ops</button>
+  <button data-view="tier4">Enabling</button>
+  <button data-view="connective">Connective Tissue</button>
+</div>
+
+<script>
+const TIERS = {
+  tier1: { label: 'Tier 1: Strategy & Governance', color: '#f0c040', glow: 'rgba(240,192,64,0.3)' },
+  tier2: { label: 'Tier 2: Commercial Engine', color: '#4ecdc4', glow: 'rgba(78,205,196,0.3)' },
+  tier3: { label: 'Tier 3: Supply & Operations', color: '#7c6cf0', glow: 'rgba(124,108,240,0.3)' },
+  tier4: { label: 'Tier 4: Enabling Functions', color: '#f07060', glow: 'rgba(240,112,96,0.3)' },
+  connective: { label: 'Connective Tissue', color: '#ff8c42', glow: 'rgba(255,140,66,0.4)' }
+};
+
+const nodes = [
+  // Tier 1
+  { id: 'strat_plan', name: 'Strategic Planning', tier: 'tier1', desc: '3-5 year horizon. Sets direction, defines where to play and how to win.', size: 28 },
+  { id: 'aop', name: 'Annual Operating Plan', tier: 'tier1', desc: '1-year translation of strategy into revenue, margin, volume, and investment targets.', size: 24 },
+  { id: 'portfolio_strat', name: 'Portfolio Strategy', tier: 'tier1', desc: 'Which categories, channels, and geographies to compete in.', size: 22 },
+  { id: 'pricing_strat', name: 'Pricing Strategy', tier: 'tier1', desc: 'Price architecture across portfolio — list price, pack-price, channel-specific.', size: 20 },
+  { id: 'cap_alloc', name: 'Capital Allocation', tier: 'tier1', desc: 'CapEx decisions, co-man investments, M&A screening.', size: 18 },
+  { id: 'esg', name: 'Sustainability / ESG', tier: 'tier1', desc: 'ESG commitments, certifications strategy, supply chain sustainability.', size: 16 },
+
+  // Tier 2
+  { id: 'innovation', name: 'Innovation & Product Dev', tier: 'tier2', desc: 'Pipeline management: ideation → screening → development → launch.', size: 26 },
+  { id: 'sku_rat', name: 'SKU Rationalization', tier: 'tier2', desc: 'Portfolio pruning. Removing underperformers to focus resources.', size: 18 },
+  { id: 'mktg_plan', name: 'Marketing Planning', tier: 'tier2', desc: 'Brand strategy, campaign planning, media allocation.', size: 24 },
+  { id: 'mktg_forecast', name: 'Marketing Forecast', tier: 'tier2', desc: 'Spend → expected volume/revenue lift modeling.', size: 18 },
+  { id: 'sales_plan', name: 'Sales Planning', tier: 'tier2', desc: 'Account and channel-level volume and revenue planning.', size: 24 },
+  { id: 'sales_forecast', name: 'Sales Forecast', tier: 'tier2', desc: 'Bottom-up forecast by account, channel, SKU.', size: 20 },
+  { id: 'trade_plan', name: 'Trade Plan', tier: 'tier2', desc: 'Trade spend allocation, promotional calendar, deduction management.', size: 22 },
+  { id: 'demand_plan', name: 'Integrated Demand Plan', tier: 'tier2', desc: 'Consensus number reconciling marketing + sales + innovation into single demand signal.', size: 26 },
+  { id: 'cat_mgmt', name: 'Category Management', tier: 'tier2', desc: 'Shelf strategy, assortment, planograms, category storytelling for buyers.', size: 20 },
+  { id: 'consumer_insights', name: 'Consumer & Shopper Insights', tier: 'tier2', desc: 'Research, segmentation, trend analysis feeding innovation and marketing.', size: 20 },
+  { id: 'rgm', name: 'Revenue Growth Mgmt', tier: 'tier2', desc: 'Integrated pricing, trade, mix, and pack architecture for margin optimization.', size: 22 },
+  { id: 'launch', name: 'New Item Commercialization', tier: 'tier2', desc: 'Handoff from dev to market: sell-in materials, distributor activation, retail execution.', size: 20 },
+  { id: 'broker_dist', name: 'Broker & Distributor Mgmt', tier: 'tier2', desc: 'Third-party sales execution, performance tracking, incentive alignment.', size: 18 },
+  { id: 'ecomm', name: 'E-commerce & DTC', tier: 'tier2', desc: 'Digital channel with distinct demand signals, content, and margin structure.', size: 18 },
+  { id: 'brand_pkg', name: 'Brand & Package Design', tier: 'tier2', desc: 'Artwork workflows, regulatory copy, print production.', size: 16 },
+  { id: 'claims_cert', name: 'Claims & Certifications', tier: 'tier2', desc: 'Organic, Non-GMO, B-Corp, Fair Trade management.', size: 14 },
+
+  // Tier 3
+  { id: 'supply_plan', name: 'Supply Planning', tier: 'tier3', desc: 'Translating demand plan into production schedule.', size: 24 },
+  { id: 'procurement', name: 'Procurement & Sourcing', tier: 'tier3', desc: 'Commodity buying, contracts, supplier qualification.', size: 22 },
+  { id: 'coman', name: 'Co-Manufacturer Mgmt', tier: 'tier3', desc: 'Selection, onboarding, scorecards, capacity planning.', size: 20 },
+  { id: 'mfg', name: 'Manufacturing Ops', tier: 'tier3', desc: 'Production efficiency, changeovers, yield management.', size: 20 },
+  { id: 'qa', name: 'Quality & Food Safety', tier: 'tier3', desc: 'HACCP, SQF, specs, audits, hold/release, recall readiness.', size: 20 },
+  { id: 'reg_label', name: 'Regulatory & Labeling', tier: 'tier3', desc: 'FDA, state reqs, Prop 65, FSMA compliance.', size: 16 },
+  { id: 'warehouse', name: 'Warehouse & Inventory', tier: 'tier3', desc: 'Raw, WIP, finished goods across network.', size: 20 },
+  { id: 'logistics', name: 'Logistics & Transport', tier: 'tier3', desc: 'Carrier mgmt, freight optimization, inbound/outbound.', size: 20 },
+  { id: 'order_mgmt', name: 'Order Management', tier: 'tier3', desc: 'Order entry, EDI, fill rate, shortage allocation.', size: 18 },
+  { id: 'returns', name: 'Returns & Unsaleables', tier: 'tier3', desc: 'Reverse logistics, spoilage, credit processing.', size: 14 },
+  { id: 'ds_balance', name: 'Demand-Supply Balancing', tier: 'tier3', desc: 'Weekly/daily tactical reconciliation when reality diverges from plan.', size: 18 },
+
+  // Tier 4
+  { id: 'fpa', name: 'FP&A', tier: 'tier4', desc: 'Margin analysis, cost-to-serve, customer P&Ls, variance reporting.', size: 22 },
+  { id: 'cost_acct', name: 'Cost Accounting & COGS', tier: 'tier4', desc: 'Standard costing, actual vs standard, freight-in allocation.', size: 18 },
+  { id: 'trade_deduct', name: 'Trade Spend & Deductions', tier: 'tier4', desc: 'Post-promo analytics, invalid deduction recovery. Major cash leak.', size: 18 },
+  { id: 'ar', name: 'AR & Collections', tier: 'tier4', desc: 'Accounts receivable, customer payment management.', size: 14 },
+  { id: 'ap', name: 'AP & Vendor Payment', tier: 'tier4', desc: 'Accounts payable, vendor payment processing.', size: 14 },
+  { id: 'hr', name: 'HR & Talent', tier: 'tier4', desc: 'People management, recruiting, development.', size: 16 },
+  { id: 'it', name: 'IT & Systems', tier: 'tier4', desc: 'Infrastructure, ERP, systems administration.', size: 16 },
+  { id: 'master_data', name: 'Master Data Governance', tier: 'tier4', desc: 'Item master, customer master, price master. The silent killer.', size: 20 },
+  { id: 'legal', name: 'Legal & Contracts', tier: 'tier4', desc: 'Contract management, IP, regulatory legal.', size: 14 },
+  { id: 'risk', name: 'Insurance & Risk', tier: 'tier4', desc: 'Risk management, insurance, business continuity.', size: 12 },
+
+  // Connective Tissue
+  { id: 'sop', name: 'S&OP', tier: 'connective', desc: 'Monthly rhythm reconciling demand, supply, and financial plans. The master integration process.', size: 30 },
+  { id: 'ibp', name: 'Integrated Business Planning', tier: 'connective', desc: 'S&OP + Strategic Plan + Portfolio Strategy at executive level. Monthly/Quarterly.', size: 26 },
+  { id: 'stage_gate', name: 'Stage-Gate Process', tier: 'connective', desc: 'Innovation pipeline governance connecting portfolio → dev → commercialization → launch.', size: 22 },
+  { id: 'forecast_consensus', name: 'Forecast Consensus', tier: 'connective', desc: 'Marketing + Sales + Statistical baseline → single demand number. Monthly within S&OP.', size: 22 },
+  { id: 'new_item_setup', name: 'New Item Setup & Readiness', tier: 'connective', desc: 'Cross-functional checklist: Product Dev → Reg → Packaging → Master Data → Supply → Sales.', size: 20 },
+  { id: 'promo_cycle', name: 'Promo Planning & Execution', tier: 'connective', desc: 'Trade Plan → Execution → Demand adj → Supply response → Post-promo analysis. Rolling.', size: 22 },
+  { id: 'jbp', name: 'Customer Joint Business Planning', tier: 'connective', desc: 'Internal AOP → retailer-specific growth plans. Annual with quarterly reviews.', size: 20 },
+  { id: 'budget_review', name: 'Budget vs Actual Review', tier: 'connective', desc: 'AOP → actual → variance → corrective action. Monthly/Quarterly.', size: 18 },
+  { id: 'master_data_sync', name: 'Master Data Sync', tier: 'connective', desc: 'Every system depends on clean, consistent item/customer/price data flowing correctly.', size: 20 },
+  { id: 'kpi_cadence', name: 'KPI & Scorecard Cadence', tier: 'connective', desc: 'Cross-tier performance measurement: fill rates, margins, velocities, trade ROI, innovation hit rates.', size: 18 }
+];
+
+const edges = [
+  // Tier 1 internal
+  { from: 'strat_plan', to: 'aop', strength: 3 },
+  { from: 'strat_plan', to: 'portfolio_strat', strength: 3 },
+  { from: 'strat_plan', to: 'cap_alloc', strength: 2 },
+  { from: 'strat_plan', to: 'esg', strength: 1 },
+  { from: 'portfolio_strat', to: 'pricing_strat', strength: 2 },
+  { from: 'aop', to: 'cap_alloc', strength: 2 },
+
+  // Tier 1 → Tier 2
+  { from: 'portfolio_strat', to: 'innovation', strength: 3 },
+  { from: 'portfolio_strat', to: 'sku_rat', strength: 2 },
+  { from: 'aop', to: 'sales_plan', strength: 3 },
+  { from: 'aop', to: 'mktg_plan', strength: 3 },
+  { from: 'pricing_strat', to: 'rgm', strength: 3 },
+  { from: 'pricing_strat', to: 'trade_plan', strength: 2 },
+  { from: 'esg', to: 'claims_cert', strength: 2 },
+  { from: 'esg', to: 'procurement', strength: 1 },
+
+  // Tier 2 internal
+  { from: 'consumer_insights', to: 'innovation', strength: 3 },
+  { from: 'consumer_insights', to: 'mktg_plan', strength: 3 },
+  { from: 'consumer_insights', to: 'cat_mgmt', strength: 2 },
+  { from: 'innovation', to: 'launch', strength: 3 },
+  { from: 'innovation', to: 'sku_rat', strength: 2 },
+  { from: 'innovation', to: 'brand_pkg', strength: 2 },
+  { from: 'mktg_plan', to: 'mktg_forecast', strength: 3 },
+  { from: 'sales_plan', to: 'sales_forecast', strength: 3 },
+  { from: 'sales_plan', to: 'trade_plan', strength: 3 },
+  { from: 'mktg_forecast', to: 'demand_plan', strength: 3 },
+  { from: 'sales_forecast', to: 'demand_plan', strength: 3 },
+  { from: 'trade_plan', to: 'demand_plan', strength: 2 },
+  { from: 'rgm', to: 'trade_plan', strength: 3 },
+  { from: 'rgm', to: 'pricing_strat', strength: 2 },
+  { from: 'cat_mgmt', to: 'sales_plan', strength: 2 },
+  { from: 'launch', to: 'broker_dist', strength: 2 },
+  { from: 'launch', to: 'demand_plan', strength: 2 },
+  { from: 'sales_plan', to: 'ecomm', strength: 2 },
+  { from: 'brand_pkg', to: 'reg_label', strength: 2 },
+  { from: 'claims_cert', to: 'brand_pkg', strength: 2 },
+  { from: 'broker_dist', to: 'sales_forecast', strength: 2 },
+
+  // Tier 2 → Tier 3
+  { from: 'demand_plan', to: 'supply_plan', strength: 3 },
+  { from: 'launch', to: 'coman', strength: 2 },
+  { from: 'innovation', to: 'qa', strength: 2 },
+  { from: 'innovation', to: 'procurement', strength: 2 },
+
+  // Tier 3 internal
+  { from: 'supply_plan', to: 'procurement', strength: 3 },
+  { from: 'supply_plan', to: 'coman', strength: 3 },
+  { from: 'supply_plan', to: 'mfg', strength: 3 },
+  { from: 'supply_plan', to: 'warehouse', strength: 2 },
+  { from: 'coman', to: 'qa', strength: 3 },
+  { from: 'mfg', to: 'qa', strength: 3 },
+  { from: 'qa', to: 'reg_label', strength: 2 },
+  { from: 'warehouse', to: 'logistics', strength: 3 },
+  { from: 'logistics', to: 'order_mgmt', strength: 3 },
+  { from: 'order_mgmt', to: 'returns', strength: 2 },
+  { from: 'ds_balance', to: 'supply_plan', strength: 3 },
+  { from: 'ds_balance', to: 'order_mgmt', strength: 2 },
+  { from: 'procurement', to: 'coman', strength: 2 },
+
+  // Tier 3 → Tier 4
+  { from: 'order_mgmt', to: 'ar', strength: 2 },
+  { from: 'procurement', to: 'ap', strength: 2 },
+  { from: 'coman', to: 'cost_acct', strength: 2 },
+
+  // Tier 4 internal
+  { from: 'fpa', to: 'cost_acct', strength: 3 },
+  { from: 'fpa', to: 'trade_deduct', strength: 2 },
+  { from: 'trade_deduct', to: 'ar', strength: 2 },
+  { from: 'master_data', to: 'it', strength: 3 },
+  { from: 'legal', to: 'risk', strength: 1 },
+
+  // Tier 4 supporting upper tiers
+  { from: 'fpa', to: 'aop', strength: 3 },
+  { from: 'master_data', to: 'demand_plan', strength: 2 },
+  { from: 'master_data', to: 'order_mgmt', strength: 2 },
+  { from: 'trade_deduct', to: 'trade_plan', strength: 3 },
+
+  // Connective tissue connections
+  { from: 'sop', to: 'demand_plan', strength: 3 },
+  { from: 'sop', to: 'supply_plan', strength: 3 },
+  { from: 'sop', to: 'fpa', strength: 3 },
+  { from: 'sop', to: 'ds_balance', strength: 2 },
+  { from: 'ibp', to: 'sop', strength: 3 },
+  { from: 'ibp', to: 'strat_plan', strength: 3 },
+  { from: 'ibp', to: 'portfolio_strat', strength: 2 },
+  { from: 'ibp', to: 'aop', strength: 3 },
+  { from: 'stage_gate', to: 'innovation', strength: 3 },
+  { from: 'stage_gate', to: 'portfolio_strat', strength: 2 },
+  { from: 'stage_gate', to: 'launch', strength: 3 },
+  { from: 'forecast_consensus', to: 'mktg_forecast', strength: 3 },
+  { from: 'forecast_consensus', to: 'sales_forecast', strength: 3 },
+  { from: 'forecast_consensus', to: 'demand_plan', strength: 3 },
+  { from: 'forecast_consensus', to: 'sop', strength: 2 },
+  { from: 'new_item_setup', to: 'launch', strength: 3 },
+  { from: 'new_item_setup', to: 'master_data', strength: 3 },
+  { from: 'new_item_setup', to: 'reg_label', strength: 2 },
+  { from: 'new_item_setup', to: 'brand_pkg', strength: 2 },
+  { from: 'new_item_setup', to: 'supply_plan', strength: 2 },
+  { from: 'promo_cycle', to: 'trade_plan', strength: 3 },
+  { from: 'promo_cycle', to: 'demand_plan', strength: 2 },
+  { from: 'promo_cycle', to: 'supply_plan', strength: 2 },
+  { from: 'promo_cycle', to: 'trade_deduct', strength: 3 },
+  { from: 'jbp', to: 'sales_plan', strength: 3 },
+  { from: 'jbp', to: 'aop', strength: 2 },
+  { from: 'jbp', to: 'trade_plan', strength: 2 },
+  { from: 'jbp', to: 'cat_mgmt', strength: 2 },
+  { from: 'budget_review', to: 'aop', strength: 3 },
+  { from: 'budget_review', to: 'fpa', strength: 3 },
+  { from: 'budget_review', to: 'sop', strength: 2 },
+  { from: 'master_data_sync', to: 'master_data', strength: 3 },
+  { from: 'master_data_sync', to: 'it', strength: 2 },
+  { from: 'master_data_sync', to: 'order_mgmt', strength: 2 },
+  { from: 'master_data_sync', to: 'demand_plan', strength: 2 },
+  { from: 'kpi_cadence', to: 'sop', strength: 2 },
+  { from: 'kpi_cadence', to: 'fpa', strength: 2 },
+  { from: 'kpi_cadence', to: 'budget_review', strength: 2 },
+];
+
+// Canvas setup
+const canvas = document.getElementById('canvas');
+const ctx = canvas.getContext('2d');
+const tooltip = document.getElementById('tooltip');
+const dpr = window.devicePixelRatio || 1;
+
+let W, H;
+function resize() {
+  W = window.innerWidth;
+  H = window.innerHeight;
+  canvas.width = W * dpr;
+  canvas.height = H * dpr;
+  ctx.scale(dpr, dpr);
+  canvas.style.width = W + 'px';
+  canvas.style.height = H + 'px';
+}
+resize();
+window.addEventListener('resize', resize);
+
+// Physics simulation
+let currentView = 'all';
+let hoveredNode = null;
+let selectedNode = null;
+let dragNode = null;
+let dragOffset = { x: 0, y: 0 };
+
+// Position nodes in tier-based layout
+function initPositions() {
+  const cx = W / 2, cy = H / 2;
+  const tierConfig = {
+    tier1: { ring: 80, count: 0 },
+    connective: { ring: 180, count: 0 },
+    tier2: { ring: 320, count: 0 },
+    tier3: { ring: 460, count: 0 },
+    tier4: { ring: 560, count: 0 }
+  };
+
+  // Count per tier
+  nodes.forEach(n => tierConfig[n.tier].count++);
+
+  const tierIdx = {};
+  nodes.forEach(n => {
+    const t = tierConfig[n.tier];
+    if (!tierIdx[n.tier]) tierIdx[n.tier] = 0;
+    const angle = (tierIdx[n.tier] / t.count) * Math.PI * 2 - Math.PI / 2;
+    const jitter = (Math.random() - 0.5) * 30;
+    n.x = cx + Math.cos(angle) * (t.ring + jitter);
+    n.y = cy + Math.sin(angle) * (t.ring + jitter);
+    n.vx = 0;
+    n.vy = 0;
+    n.targetX = n.x;
+    n.targetY = n.y;
+    tierIdx[n.tier]++;
+  });
+}
+initPositions();
+
+const nodeMap = {};
+nodes.forEach(n => nodeMap[n.id] = n);
+
+function getConnections(nodeId) {
+  const conns = [];
+  edges.forEach(e => {
+    if (e.from === nodeId) conns.push(nodeMap[e.to]);
+    if (e.to === nodeId) conns.push(nodeMap[e.from]);
+  });
+  return conns;
+}
+
+// Force simulation
+function simulate() {
+  const repulsion = 2800;
+  const attraction = 0.0003;
+  const damping = 0.85;
+  const centerPull = 0.001;
+  const cx = W / 2, cy = H / 2;
+
+  // Repulsion between all nodes
+  for (let i = 0; i < nodes.length; i++) {
+    for (let j = i + 1; j < nodes.length; j++) {
+      const a = nodes[i], b = nodes[j];
+      let dx = a.x - b.x, dy = a.y - b.y;
+      let dist = Math.sqrt(dx * dx + dy * dy) || 1;
+      let minDist = (a.size + b.size) * 2;
+      if (dist < minDist) dist = minDist;
+      const force = repulsion / (dist * dist);
+      const fx = (dx / dist) * force;
+      const fy = (dy / dist) * force;
+      a.vx += fx; a.vy += fy;
+      b.vx -= fx; b.vy -= fy;
+    }
+  }
+
+  // Edge attraction
+  edges.forEach(e => {
+    const a = nodeMap[e.from], b = nodeMap[e.to];
+    if (!a || !b) return;
+    const dx = b.x - a.x, dy = b.y - a.y;
+    const dist = Math.sqrt(dx * dx + dy * dy) || 1;
+    const idealDist = 120 + (3 - e.strength) * 40;
+    const force = (dist - idealDist) * attraction * e.strength;
+    const fx = (dx / dist) * force;
+    const fy = (dy / dist) * force;
+    a.vx += fx; a.vy += fy;
+    b.vx -= fx; b.vy -= fy;
+  });
+
+  // Center pull & tier ring pull
+  const tierRings = {
+    tier1: 100,
+    connective: 200,
+    tier2: 340,
+    tier3: 460,
+    tier4: 560
+  };
+
+  nodes.forEach(n => {
+    // Gentle center pull
+    n.vx += (cx - n.x) * centerPull;
+    n.vy += (cy - n.y) * centerPull;
+
+    // Tier ring pull
+    const targetRing = tierRings[n.tier];
+    const dx = n.x - cx, dy = n.y - cy;
+    const dist = Math.sqrt(dx * dx + dy * dy) || 1;
+    const ringForce = (dist - targetRing) * 0.002;
+    n.vx -= (dx / dist) * ringForce;
+    n.vy -= (dy / dist) * ringForce;
+
+    // Apply velocity
+    if (n !== dragNode) {
+      n.vx *= damping;
+      n.vy *= damping;
+      n.x += n.vx;
+      n.y += n.vy;
+
+      // Bounds
+      const pad = 60;
+      n.x = Math.max(pad, Math.min(W - pad, n.x));
+      n.y = Math.max(pad, Math.min(H - pad, n.y));
+    }
+  });
+}
+
+// Rendering
+let time = 0;
+function draw() {
+  time += 0.01;
+  ctx.clearRect(0, 0, W, H);
+
+  // Background grid
+  ctx.strokeStyle = 'rgba(255,255,255,0.015)';
+  ctx.lineWidth = 1;
+  for (let x = 0; x < W; x += 60) {
+    ctx.beginPath(); ctx.moveTo(x, 0); ctx.lineTo(x, H); ctx.stroke();
+  }
+  for (let y = 0; y < H; y += 60) {
+    ctx.beginPath(); ctx.moveTo(0, y); ctx.lineTo(W, y); ctx.stroke();
+  }
+
+  // Tier ring guides
+  const cx = W / 2, cy = H / 2;
+  const rings = [
+    { r: 100, label: 'STRATEGY', color: TIERS.tier1.color },
+    { r: 200, label: 'CONNECTIVE', color: TIERS.connective.color },
+    { r: 340, label: 'COMMERCIAL', color: TIERS.tier2.color },
+    { r: 460, label: 'SUPPLY & OPS', color: TIERS.tier3.color },
+    { r: 560, label: 'ENABLING', color: TIERS.tier4.color }
+  ];
+
+  rings.forEach(ring => {
+    ctx.beginPath();
+    ctx.arc(cx, cy, ring.r, 0, Math.PI * 2);
+    ctx.strokeStyle = ring.color.replace(')', ',0.06)').replace('rgb', 'rgba').replace('#', '');
+    // Convert hex to rgba
+    const hex = ring.color;
+    const r = parseInt(hex.slice(1, 3), 16);
+    const g = parseInt(hex.slice(3, 5), 16);
+    const b = parseInt(hex.slice(5, 7), 16);
+    ctx.strokeStyle = `rgba(${r},${g},${b},0.06)`;
+    ctx.lineWidth = 1;
+    ctx.setLineDash([4, 8]);
+    ctx.stroke();
+    ctx.setLineDash([]);
+  });
+
+  // Determine visible nodes
+  const isVisible = (n) => {
+    if (currentView === 'all') return true;
+    return n.tier === currentView;
+  };
+
+  const isHighlighted = (n) => {
+    if (!hoveredNode && !selectedNode) return true;
+    const focus = hoveredNode || selectedNode;
+    if (n.id === focus.id) return true;
+    return edges.some(e =>
+      (e.from === focus.id && e.to === n.id) ||
+      (e.to === focus.id && e.from === n.id)
+    );
+  };
+
+  // Draw edges
+  edges.forEach(e => {
+    const a = nodeMap[e.from], b = nodeMap[e.to];
+    if (!a || !b) return;
+
+    const aVis = isVisible(a), bVis = isVisible(b);
+    if (!aVis && !bVis) return;
+
+    const aHi = isHighlighted(a) && isHighlighted(b);
+    const focus = hoveredNode || selectedNode;
+
+    let alpha = 0.08;
+    let width = 0.5;
+
+    if (focus) {
+      if ((e.from === focus.id || e.to === focus.id) && aHi) {
+        alpha = 0.25 + e.strength * 0.12;
+        width = e.strength * 0.8;
+      } else {
+        alpha = 0.02;
+      }
+    } else {
+      alpha = 0.04 + e.strength * 0.02;
+      width = 0.5 + e.strength * 0.3;
+    }
+
+    if (!aVis || !bVis) alpha *= 0.3;
+
+    // Edge color: blend of the two node colors
+    const cA = TIERS[a.tier].color;
+    const cB = TIERS[b.tier].color;
+    const gradient = ctx.createLinearGradient(a.x, a.y, b.x, b.y);
+
+    function hexToRGBA(hex, a) {
+      const r = parseInt(hex.slice(1,3),16);
+      const g = parseInt(hex.slice(3,5),16);
+      const b = parseInt(hex.slice(5,7),16);
+      return `rgba(${r},${g},${b},${a})`;
+    }
+
+    gradient.addColorStop(0, hexToRGBA(cA, alpha));
+    gradient.addColorStop(1, hexToRGBA(cB, alpha));
+
+    ctx.beginPath();
+    ctx.moveTo(a.x, a.y);
+    ctx.lineTo(b.x, b.y);
+    ctx.strokeStyle = gradient;
+    ctx.lineWidth = width;
+    ctx.stroke();
+  });
+
+  // Draw nodes
+  nodes.forEach(n => {
+    const vis = isVisible(n);
+    const hi = isHighlighted(n);
+    const tierInfo = TIERS[n.tier];
+    const hex = tierInfo.color;
+    const r = parseInt(hex.slice(1,3),16);
+    const g = parseInt(hex.slice(3,5),16);
+    const b = parseInt(hex.slice(5,7),16);
+
+    let nodeAlpha = vis ? (hi ? 1 : 0.15) : 0.05;
+    let size = n.size * (vis ? 1 : 0.5);
+
+    const isHovered = hoveredNode && hoveredNode.id === n.id;
+    const isSelected = selectedNode && selectedNode.id === n.id;
+
+    if (isHovered || isSelected) {
+      size *= 1.2;
+    }
+
+    // Glow
+    if (vis && hi && (nodeAlpha > 0.3)) {
+      const glowSize = size * 2.5;
+      const grd = ctx.createRadialGradient(n.x, n.y, size * 0.5, n.x, n.y, glowSize);
+      grd.addColorStop(0, `rgba(${r},${g},${b},${0.15 * nodeAlpha})`);
+      grd.addColorStop(1, `rgba(${r},${g},${b},0)`);
+      ctx.beginPath();
+      ctx.arc(n.x, n.y, glowSize, 0, Math.PI * 2);
+      ctx.fillStyle = grd;
+      ctx.fill();
+    }
+
+    // Connective tissue pulse
+    if (n.tier === 'connective' && vis) {
+      const pulse = Math.sin(time * 2 + nodes.indexOf(n)) * 0.3 + 0.7;
+      const pulseSize = size * 1.8 * pulse;
+      ctx.beginPath();
+      ctx.arc(n.x, n.y, pulseSize, 0, Math.PI * 2);
+      ctx.strokeStyle = `rgba(${r},${g},${b},${0.1 * nodeAlpha})`;
+      ctx.lineWidth = 1;
+      ctx.stroke();
+    }
+
+    // Node circle
+    ctx.beginPath();
+    ctx.arc(n.x, n.y, size * 0.45, 0, Math.PI * 2);
+    ctx.fillStyle = `rgba(${r},${g},${b},${nodeAlpha * 0.85})`;
+    ctx.fill();
+
+    // Border
+    ctx.strokeStyle = `rgba(${r},${g},${b},${nodeAlpha * 0.5})`;
+    ctx.lineWidth = 1.5;
+    ctx.stroke();
+
+    // Inner highlight
+    if (nodeAlpha > 0.3) {
+      ctx.beginPath();
+      ctx.arc(n.x, n.y, size * 0.25, 0, Math.PI * 2);
+      ctx.fillStyle = `rgba(255,255,255,${0.15 * nodeAlpha})`;
+      ctx.fill();
+    }
+
+    // Label
+    if (vis && (hi || currentView !== 'all' || size > 16)) {
+      let labelAlpha = nodeAlpha;
+      const focus = hoveredNode || selectedNode;
+
+      if (focus && !isHovered && !isSelected) {
+        const isConnected = edges.some(e =>
+          (e.from === focus.id && e.to === n.id) ||
+          (e.to === focus.id && e.from === n.id)
+        );
+        labelAlpha = isConnected ? 0.8 : 0.08;
+      }
+
+      ctx.font = `${isHovered || isSelected ? 600 : 500} ${Math.max(10, size * 0.38)}px 'DM Sans', sans-serif`;
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+
+      // Text shadow
+      ctx.fillStyle = `rgba(10,14,23,${labelAlpha * 0.9})`;
+      const textY = n.y + size * 0.55 + 10;
+      ctx.fillText(n.name, n.x + 1, textY + 1);
+
+      ctx.fillStyle = `rgba(${r},${g},${b},${labelAlpha * 0.9})`;
+      ctx.fillText(n.name, n.x, textY);
+    }
+  });
+
+  simulate();
+  requestAnimationFrame(draw);
+}
+
+// Interaction
+function getNodeAt(mx, my) {
+  let closest = null, closestDist = Infinity;
+  nodes.forEach(n => {
+    if (currentView !== 'all' && n.tier !== currentView) return;
+    const dx = mx - n.x, dy = my - n.y;
+    const dist = Math.sqrt(dx * dx + dy * dy);
+    const hitRadius = n.size * 0.6;
+    if (dist < hitRadius && dist < closestDist) {
+      closest = n;
+      closestDist = dist;
+    }
+  });
+  return closest;
+}
+
+canvas.addEventListener('mousemove', (e) => {
+  const rect = canvas.getBoundingClientRect();
+  const mx = e.clientX - rect.left;
+  const my = e.clientY - rect.top;
+
+  if (dragNode) {
+    dragNode.x = mx - dragOffset.x;
+    dragNode.y = my - dragOffset.y;
+    dragNode.vx = 0;
+    dragNode.vy = 0;
+    return;
+  }
+
+  const node = getNodeAt(mx, my);
+  hoveredNode = node;
+  canvas.style.cursor = node ? 'pointer' : 'default';
+
+  if (node) {
+    const conns = getConnections(node.id);
+    const tierInfo = TIERS[node.tier];
+    tooltip.querySelector('.tt-tier').textContent = tierInfo.label;
+    tooltip.querySelector('.tt-tier').style.color = tierInfo.color;
+    tooltip.querySelector('.tt-name').textContent = node.name;
+    tooltip.querySelector('.tt-desc').textContent = node.desc;
+    tooltip.querySelector('.tt-connections').textContent = `${conns.length} connections · Click for details`;
+    tooltip.classList.add('visible');
+
+    let tx = e.clientX + 16;
+    let ty = e.clientY - 10;
+    if (tx + 320 > W) tx = e.clientX - 336;
+    if (ty + 150 > H) ty = H - 160;
+    tooltip.style.left = tx + 'px';
+    tooltip.style.top = ty + 'px';
+  } else {
+    tooltip.classList.remove('visible');
+  }
+});
+
+canvas.addEventListener('mousedown', (e) => {
+  const rect = canvas.getBoundingClientRect();
+  const mx = e.clientX - rect.left;
+  const my = e.clientY - rect.top;
+  const node = getNodeAt(mx, my);
+
+  if (node) {
+    dragNode = node;
+    dragOffset.x = mx - node.x;
+    dragOffset.y = my - node.y;
+  }
+});
+
+canvas.addEventListener('mouseup', (e) => {
+  if (dragNode) {
+    const rect = canvas.getBoundingClientRect();
+    const mx = e.clientX - rect.left;
+    const my = e.clientY - rect.top;
+    const dx = mx - (dragNode.x + dragOffset.x);
+    const dy = my - (dragNode.y + dragOffset.y);
+
+    // If barely moved, treat as click
+    if (Math.abs(dragOffset.x) < 3 && Math.abs(dragOffset.y) < 3) {
+      openPanel(dragNode);
+    }
+    dragNode = null;
+  }
+});
+
+canvas.addEventListener('click', (e) => {
+  const rect = canvas.getBoundingClientRect();
+  const mx = e.clientX - rect.left;
+  const my = e.clientY - rect.top;
+  const node = getNodeAt(mx, my);
+
+  if (node) {
+    selectedNode = node;
+    openPanel(node);
+  } else {
+    selectedNode = null;
+    closePanel();
+  }
+});
+
+canvas.addEventListener('mouseleave', () => {
+  hoveredNode = null;
+  tooltip.classList.remove('visible');
+});
+
+// Detail panel
+function openPanel(node) {
+  const panel = document.getElementById('detail-panel');
+  const content = document.getElementById('dp-content');
+  const tierInfo = TIERS[node.tier];
+  const conns = getConnections(node.id);
+
+  // Group connections by tier
+  const byTier = {};
+  conns.forEach(c => {
+    if (!byTier[c.tier]) byTier[c.tier] = [];
+    byTier[c.tier].push(c);
+  });
+
+  let html = `
+    <div class="dp-tier" style="color:${tierInfo.color}">${tierInfo.label}</div>
+    <h2>${node.name}</h2>
+    <p class="dp-desc">${node.desc}</p>
+    <h3>Connections (${conns.length})</h3>
+  `;
+
+  Object.keys(byTier).forEach(tier => {
+    const ti = TIERS[tier];
+    html += `<ul class="conn-list">`;
+    byTier[tier].forEach(c => {
+      const edge = edges.find(e =>
+        (e.from === node.id && e.to === c.id) ||
+        (e.to === node.id && e.from === c.id)
+      );
+      const str = edge ? '●'.repeat(edge.strength) + '○'.repeat(3 - edge.strength) : '';
+      html += `<li><span class="conn-dot" style="background:${ti.color}"></span>${c.name} <span style="color:${ti.color};font-size:10px;margin-left:auto">${str}</span></li>`;
+    });
+    html += `</ul>`;
+  });
+
+  content.innerHTML = html;
+  panel.classList.add('open');
+}
+
+function closePanel() {
+  document.getElementById('detail-panel').classList.remove('open');
+  selectedNode = null;
+}
+
+// View controls
+document.querySelectorAll('.controls button').forEach(btn => {
+  btn.addEventListener('click', () => {
+    document.querySelectorAll('.controls button').forEach(b => b.classList.remove('active'));
+    btn.classList.add('active');
+    currentView = btn.dataset.view;
+  });
+});
+
+// Start
+draw();
+
+// Re-layout on window resize
+window.addEventListener('resize', () => {
+  resize();
+  initPositions();
+});
+</script>
+</body>
+</html>
